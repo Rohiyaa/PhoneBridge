@@ -80,156 +80,140 @@ Termux                                ▼
 
 ## Using PhoneBridge in Termux
 
-All examples invoke the provider URI:
+PhoneBridge includes **5 standalone executable shell scripts** in `utils/scripts/` (using the Termux shebang `#!/data/data/com.termux/files/usr/bin/bash`) so you can run every operation directly from Termux without writing raw `content call` commands:
 
-```text
-content://com.rsos.phonebridge
-```
+| Script | Purpose |
+|---|---|
+| `utils/scripts/status.sh` | Check bridge status, Termux UID, and runtime permissions |
+| `utils/scripts/readsms.sh` | Read SMS messages in a readable CLI format (with filters & search) |
+| `utils/scripts/sendsms.sh` | Send SMS via CLI arguments or interactive prompts |
+| `utils/scripts/showcalllogs.sh` | View call logs with readable timestamps and durations |
+| `utils/scripts/smsstatus.sh` | Check sent/delivered status of an SMS by request ID |
 
-Android prints the response as:
+### One-Time Script Setup
 
-```text
-Result: Bundle[{result=<JSON>}]
-```
-
-### Method Reference
-
-| Method | Purpose | Parameters |
-|---|---|---|
-| `status` | Bridge readiness, Termux status/UID, device info, permissions | None |
-| `permissions` | Current runtime permission grant status | None |
-| `sms_list` | Read SMS messages (newest first) | `limit` (1–500, default `20`), `offset` (default `0`), `type`, `search` |
-| `calls_list` | Read call logs (newest first) | `limit` (1–500, default `20`), `offset` (default `0`), `type` |
-| `sms_send` | Send an SMS (supports multipart & dual SIM) | `number` (required), `message` (required), `sub_id` (optional, default `-1`) |
-| `sms_send_status` | Poll sent/delivered state for a send request | `request_id` (via `--arg` or `--extra request_id:s:...`) |
-
-Parameters can be passed as:
-- `--arg <integer>` (shorthand for `limit` on `sms_list` / `calls_list`)
-- `--arg <string>` (for `request_id` on `sms_send_status`)
-- `--arg '<JSON>'` (JSON object with any supported keys)
-- `--extra <key>:<type>:<value>` (`s` = string, `i` = int, `b` = boolean)
-
----
-
-### 1. Check Status & Permissions
+The scripts are already marked executable in Git (`chmod +x` / mode `100755`). If you copied them manually instead of cloning with Git, mark them executable first:
 
 ```bash
-# Full bridge status
-su -c 'content call --uri content://com.rsos.phonebridge --method status'
-
-# Runtime permissions only
-su -c 'content call --uri content://com.rsos.phonebridge --method permissions'
+cd utils/scripts
+chmod +x status.sh readsms.sh sendsms.sh showcalllogs.sh smsstatus.sh
 ```
 
-Example `status` JSON:
+Then run any script directly (e.g. `./status.sh`). Each script works with `python3` or `jq` for formatted output and falls back to raw JSON if neither is installed (`pkg install python` or `pkg install jq` is optional). Pass `-j` / `--json` to any script for JSON output, or `-h` / `--help` for usage.
 
-```json
-{
-  "authority": "com.rsos.phonebridge",
-  "bridge_enabled": true,
-  "environment_ready": true,
-  "boot_enabled": true,
-  "interactive_sending": false,
-  "termux_installed": true,
-  "termux_uid": 10256,
-  "package": "com.rsos.phonebridge",
-  "device_model": "Android Device",
-  "android_release": "13",
-  "permissions": {
-    "all_granted": true,
-    "permissions": {
-      "android.permission.READ_SMS": true,
-      "android.permission.SEND_SMS": true,
-      "android.permission.READ_CALL_LOG": true,
-      "android.permission.READ_PHONE_STATE": true
-    },
-    "missing_permissions": []
-  },
-  "timestamp": 1735050000000
-}
+---
+
+### 1. Check Status (`status.sh`)
+
+```bash
+./status.sh
+
+# Raw JSON output
+./status.sh --json
+```
+
+Example output:
+
+```text
+=== PhoneBridge Status ===
+Authority          : com.rsos.phonebridge
+Bridge Enabled     : YES
+Environment Ready  : YES
+Init on Boot       : YES
+Remote SMS Sending : ALLOWED
+Termux             : INSTALLED (UID 10256)
+Device             : Android Device (Android 14)
+Checked At         : 2024-12-24 19:50:00
+
+Permissions        : ALL GRANTED
+  - READ_SMS           : GRANTED
+  - SEND_SMS           : GRANTED
+  - READ_CALL_LOG      : GRANTED
+  - READ_PHONE_STATE   : GRANTED
 ```
 
 ---
 
-### 2. Read SMS (`sms_list`)
+### 2. Read SMS (`readsms.sh`)
 
-Supported `type` values: `all`, `inbox`, `sent`, `draft`, `outbox`, `failed`, `queued`.
+Supported `--type` values: `all`, `inbox`, `sent`, `draft`, `outbox`, `failed`, `queued`.
 
 ```bash
 # Latest 20 SMS
-su -c 'content call --uri content://com.rsos.phonebridge --method sms_list --arg 20'
+./readsms.sh
 
 # Latest 10 received SMS containing "OTP"
-su -c 'content call --uri content://com.rsos.phonebridge --method sms_list --extra limit:i:10 --extra offset:i:0 --extra type:s:inbox --extra search:s:OTP'
+./readsms.sh -n 10 -t inbox -s OTP
 
 # Pagination (skip the first 20, fetch the next 20)
-su -c 'content call --uri content://com.rsos.phonebridge --method sms_list --extra limit:i:20 --extra offset:i:20'
+./readsms.sh --limit 20 --offset 20
 
-# JSON --arg alternative
-su -c 'content call --uri content://com.rsos.phonebridge --method sms_list --arg "{\"limit\":10,\"offset\":0,\"type\":\"inbox\",\"search\":\"OTP\"}"'
+# Raw JSON output
+./readsms.sh -n 5 --json
 ```
 
-Each item in the returned JSON array contains: `id`, `address`, `body`, `date` (epoch ms), `type`, and `read` (boolean).
+Each JSON item contains: `id`, `address`, `body`, `date` (epoch ms), `type`, and `read` (boolean).
 
 ---
 
-### 3. Read Call Logs (`calls_list`)
-
-Supported `type` values: `all`, `incoming`, `outgoing`, `missed`, `voicemail`, `rejected`, `blocked`.
-
-```bash
-# Latest 20 call logs
-su -c 'content call --uri content://com.rsos.phonebridge --method calls_list --arg 20'
-
-# Latest 10 missed calls
-su -c 'content call --uri content://com.rsos.phonebridge --method calls_list --extra limit:i:10 --extra offset:i:0 --extra type:s:missed'
-
-# JSON --arg alternative
-su -c 'content call --uri content://com.rsos.phonebridge --method calls_list --arg "{\"limit\":10,\"offset\":0,\"type\":\"incoming\"}"'
-```
-
-Each item in the returned JSON array contains: `id`, `number`, `date` (epoch ms), `duration` (seconds), and `type`.
-
----
-
-### 4. Send SMS (`sms_send`)
+### 3. Send SMS (`sendsms.sh`)
 
 Make sure **Block Remote SMS Sending** is turned **OFF** in PhoneBridge settings.
 
 ```bash
-# Basic send (default SIM)
-su -c 'content call --uri content://com.rsos.phonebridge --method sms_send --extra number:s:+919876543210 --extra message:s:"Hello from Termux"'
+# Interactive mode (prompts for recipient, message, and confirmation)
+./sendsms.sh
 
-# Dual SIM (specify subscription ID)
-su -c 'content call --uri content://com.rsos.phonebridge --method sms_send --extra number:s:+919876543210 --extra message:s:"Hello" --extra sub_id:i:1'
+# Positional arguments
+./sendsms.sh +919876543210 "Hello from Termux"
 
-# JSON --arg alternative (useful if message contains colons or special characters)
-su -c 'content call --uri content://com.rsos.phonebridge --method sms_send --arg "{\"number\":\"+919876543210\",\"message\":\"Code: 1234\"}"'
+# Named flags (with optional dual-SIM --sub-id)
+./sendsms.sh -n +919876543210 -m "Hello" --sub-id 1
+
+# Skip confirmation prompt when partially prompted
+./sendsms.sh -n +919876543210 -y
+
+# Raw JSON output
+./sendsms.sh +919876543210 "Hello" --json
 ```
 
-Example response JSON:
-
-```json
-{
-  "success": true,
-  "request_id": "sms_1735050000123_1",
-  "status": "submitted",
-  "parts": 1
-}
-```
+After submitting, the script prints the `request_id` and the exact `./smsstatus.sh <request_id>` command to track delivery.
 
 ---
 
-### 5. Check SMS Send Status (`sms_send_status`)
+### 4. View Call Logs (`showcalllogs.sh`)
 
-Pass the `request_id` returned by `sms_send`:
+Supported `--type` values: `all`, `incoming`, `outgoing`, `missed`, `voicemail`, `rejected`, `blocked`.
 
 ```bash
-# Using --arg
-su -c 'content call --uri content://com.rsos.phonebridge --method sms_send_status --arg sms_1735050000123_1'
+# Latest 20 call logs
+./showcalllogs.sh
 
-# Using --extra
-su -c 'content call --uri content://com.rsos.phonebridge --method sms_send_status --extra request_id:s:sms_1735050000123_1'
+# Latest 10 missed calls
+./showcalllogs.sh -n 10 -t missed
+
+# Pagination (skip the first 20, fetch the next 20)
+./showcalllogs.sh --limit 20 --offset 20
+
+# Raw JSON output
+./showcalllogs.sh -n 5 --json
+```
+
+Each JSON item contains: `id`, `number`, `date` (epoch ms), `duration` (seconds), and `type`.
+
+---
+
+### 5. Check SMS Send Status (`smsstatus.sh`)
+
+```bash
+# Interactive mode (prompts for request ID)
+./smsstatus.sh
+
+# Pass the request ID returned by sendsms.sh
+./smsstatus.sh sms_1735050000123_1
+
+# Named flag or raw JSON output
+./smsstatus.sh --id sms_1735050000123_1 --json
 ```
 
 The `status` field updates asynchronously via `SmsResultReceiver`:
@@ -237,17 +221,9 @@ The `status` field updates asynchronously via `SmsResultReceiver`:
 
 ---
 
-### 6. Extract Clean JSON Output in Termux
+### Error Format
 
-Strip the Android `Bundle[...]` wrapper with `sed` (and optionally pretty-print with `jq`, installed via `pkg install jq`):
-
-```bash
-su -c 'content call --uri content://com.rsos.phonebridge --method sms_list --arg 5' \
-  | sed -n 's/.*result=\(.*\)}]$/\1/p' \
-  | jq .
-```
-
-Example error JSON returned by all methods when something fails:
+All scripts return a non-zero exit code on failure and print the error message from PhoneBridge (or raw JSON with `--json`):
 
 ```json
 {
@@ -258,33 +234,20 @@ Example error JSON returned by all methods when something fails:
 
 ---
 
-### 7. Optional Shell Helper Functions
+### Advanced: Low-Level `content call` Reference
 
-If you want short commands in Termux without keeping extra scripts in the repo, you can drop these into `~/.bashrc`:
+The scripts wrap Android's `content call` IPC command internally (`su -c 'content call --uri content://com.rsos.phonebridge --method <METHOD> ...'`, or directly when already running as root). If you prefer calling the provider manually from another tool or app:
 
-```bash
-pb_call() {
-  local method="$1"; shift
-  su -c "content call --uri content://com.rsos.phonebridge --method $method $*" \
-    | sed -n 's/.*result=\(.*\)}]$/\1/p'
-}
+| Method | Purpose | Parameters |
+|---|---|---|
+| `status` | Bridge readiness, Termux status/UID, device info, permissions | None |
+| `permissions` | Current runtime permission grant status | None |
+| `sms_list` | Read SMS messages (newest first) | `limit` (1–500, default `20`), `offset` (default `0`), `type`, `search` |
+| `calls_list` | Read call logs (newest first) | `limit` (1–500, default `20`), `offset` (default `0`), `type` |
+| `sms_send` | Send an SMS (multipart & dual SIM) | `number` (required), `message` (required), `sub_id` (optional, default `-1`) |
+| `sms_send_status` | Check sent/delivered state | `request_id` (via `--arg` or `--extra request_id:s:...`) |
 
-pb_status() { pb_call status; }
-pb_sms()    { pb_call sms_list "--arg ${1:-20}"; }
-pb_calls()  { pb_call calls_list "--arg ${1:-20}"; }
-```
-
----
-
-### 8. Non-Termux Callers (Auth Token)
-
-Calls from root (`0`), ADB shell (`2000`), PhoneBridge itself, and `com.termux`'s UID are trusted automatically. Any other caller must supply the **Auth Secret Token** shown in the app:
-
-```text
---extra token:s:<AUTH_TOKEN>
-```
-
-or include `"token": "<AUTH_TOKEN>"` inside a JSON `--arg` payload.
+Calls from root (`0`), ADB shell (`2000`), PhoneBridge itself, and `com.termux`'s UID are trusted automatically. Any other caller must pass `--extra token:s:<AUTH_TOKEN>` (or `"token"` in a JSON `--arg`) using the **Auth Secret Token** shown in the app.
 
 ---
 
@@ -354,6 +317,14 @@ PhoneBridge/
 │       └── androidTest/java/com/rsos/phonebridge/
 │           └── ExampleInstrumentedTest.java
 ├── gradle/
+├── utils/
+│   └── scripts/
+│       ├── readsms.sh
+│       ├── sendsms.sh
+│       ├── showcalllogs.sh
+│       ├── smsstatus.sh
+│       └── status.sh
+├── .gitattributes
 ├── build.gradle.kts
 ├── settings.gradle.kts
 ├── gradle.properties
