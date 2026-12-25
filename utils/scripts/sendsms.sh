@@ -9,42 +9,63 @@ ASSUME_YES=0
 RAW_JSON=0
 PROMPTED=0
 
+if [[ -t 1 && -z "${NO_COLOR:-}" ]]; then
+  COLOR=1
+  RED='\033[0;31m'
+  GREEN='\033[0;32m'
+  YELLOW='\033[1;33m'
+  CYAN='\033[0;36m'
+  BOLD='\033[1m'
+  DIM='\033[2m'
+  RESET='\033[0m'
+else
+  COLOR=0
+  RED=''; GREEN=''; YELLOW=''; CYAN=''; BOLD=''; DIM=''; RESET=''
+fi
+
+if [[ -t 2 && -z "${NO_COLOR:-}" ]]; then
+  ERR_COLOR=1
+  E_RED='\033[0;31m'
+  E_RESET='\033[0m'
+else
+  ERR_COLOR=0
+  E_RED=''; E_RESET=''
+fi
+
 usage() {
-  cat <<'EOF'
-Usage: ./sendsms.sh [options] [number] [message]
-
-Send an SMS via PhoneBridge using arguments or interactive prompts.
-
-Options:
-  -n, --number <phone>    Recipient phone number (e.g. +919876543210)
-  -m, --message <text>    SMS message body
-      --sub-id <id>       Subscription ID for dual SIM (default: -1)
-  -y, --yes               Skip confirmation prompt
-  -j, --json              Print raw JSON response
-  -h, --help              Show this help message
-
-Examples:
-  ./sendsms.sh +919876543210 "Hello from Termux"
-  ./sendsms.sh -n +919876543210 -m "Hello" --sub-id 1
-  ./sendsms.sh
-EOF
+  echo -e "${BOLD}${CYAN}Usage:${RESET} ./sendsms.sh [options] [number] [message]"
+  echo -e ""
+  echo -e "Send an SMS via PhoneBridge using arguments or interactive prompts."
+  echo -e ""
+  echo -e "${BOLD}Options:${RESET}"
+  echo -e "  ${GREEN}-n, --number <phone>${RESET}    Recipient phone number (e.g. +919876543210)"
+  echo -e "  ${GREEN}-m, --message <text>${RESET}    SMS message body"
+  echo -e "      ${GREEN}--sub-id <id>${RESET}       Subscription ID for dual SIM (default: -1)"
+  echo -e "  ${GREEN}-y, --yes${RESET}               Skip confirmation prompt"
+  echo -e "  ${GREEN}-j, --json${RESET}              Print raw JSON response"
+  echo -e "  ${GREEN}-h, --help${RESET}              Show this help message"
+  echo -e ""
+  echo -e "${BOLD}Examples:${RESET}"
+  echo -e "  ${DIM}./sendsms.sh +919876543210 \"Hello from Termux\"${RESET}"
+  echo -e "  ${DIM}./sendsms.sh -n +919876543210 -m \"Hello\" --sub-id 1${RESET}"
+  echo -e "  ${DIM}./sendsms.sh${RESET}"
 }
 
 POSITIONAL=()
 while [[ $# -gt 0 ]]; do
   case "$1" in
     -n|--number)
-      [[ $# -ge 2 ]] || { echo "Error: Missing value for $1" >&2; exit 1; }
+      [[ $# -ge 2 ]] || { echo -e "${E_RED}Error:${E_RESET} Missing value for $1" >&2; exit 1; }
       NUMBER="$2"
       shift 2
       ;;
     -m|--message)
-      [[ $# -ge 2 ]] || { echo "Error: Missing value for $1" >&2; exit 1; }
+      [[ $# -ge 2 ]] || { echo -e "${E_RED}Error:${E_RESET} Missing value for $1" >&2; exit 1; }
       MESSAGE="$2"
       shift 2
       ;;
     --sub-id)
-      [[ $# -ge 2 ]] || { echo "Error: Missing value for $1" >&2; exit 1; }
+      [[ $# -ge 2 ]] || { echo -e "${E_RED}Error:${E_RESET} Missing value for $1" >&2; exit 1; }
       SUB_ID="$2"
       shift 2
       ;;
@@ -68,7 +89,7 @@ while [[ $# -gt 0 ]]; do
       done
       ;;
     -*)
-      echo "Error: Unknown option '$1'" >&2
+      echo -e "${E_RED}Error:${E_RESET} Unknown option '$1'" >&2
       usage >&2
       exit 1
       ;;
@@ -88,51 +109,53 @@ if [[ -z "$MESSAGE" && "${#POSITIONAL[@]}" -ge 2 ]]; then
 fi
 
 if [[ "${#POSITIONAL[@]}" -gt 2 ]]; then
-  echo "Error: Too many positional arguments." >&2
+  echo -e "${E_RED}Error:${E_RESET} Too many positional arguments." >&2
   usage >&2
   exit 1
 fi
 
 if ! [[ "$SUB_ID" =~ ^-?[0-9]+$ ]]; then
-  echo "Error: --sub-id must be an integer." >&2
+  echo -e "${E_RED}Error:${E_RESET} --sub-id must be an integer." >&2
   exit 1
 fi
 
 if [[ -z "$NUMBER" ]]; then
   PROMPTED=1
-  if ! read -r -p "Enter recipient phone number: " NUMBER; then
-    echo "" >&2
-    echo "Error: No phone number provided." >&2
+  if ! read -r -p "$(echo -e "${CYAN}Enter recipient phone number:${RESET} ")" NUMBER; then
+    echo -e "" >&2
+    echo -e "${E_RED}Error:${E_RESET} No phone number provided." >&2
     exit 1
   fi
 fi
 
 if [[ -z "$MESSAGE" ]]; then
   PROMPTED=1
-  if ! read -r -p "Enter SMS message: " MESSAGE; then
-    echo "" >&2
-    echo "Error: No message provided." >&2
+  if ! read -r -p "$(echo -e "${CYAN}Enter SMS message:${RESET} ")" MESSAGE; then
+    echo -e "" >&2
+    echo -e "${E_RED}Error:${E_RESET} No message provided." >&2
     exit 1
   fi
 fi
 
 if [[ -z "$NUMBER" || -z "$MESSAGE" ]]; then
-  echo "Error: Both phone number and message are required." >&2
+  echo -e "${E_RED}Error:${E_RESET} Both phone number and message are required." >&2
   exit 1
 fi
 
 if [[ "$PROMPTED" -eq 1 && "$ASSUME_YES" -eq 0 ]]; then
-  echo ""
-  echo "Recipient : $NUMBER"
-  echo "Message   : $MESSAGE"
+  echo -e ""
+  echo -en "${BOLD}Recipient :${RESET} "
+  printf '%s\n' "$NUMBER"
+  echo -en "${BOLD}Message   :${RESET} "
+  printf '%s\n' "$MESSAGE"
   if [[ "$SUB_ID" -ge 0 ]]; then
-    echo "SIM SubID : $SUB_ID"
+    echo -e "${BOLD}SIM SubID :${RESET} ${SUB_ID}"
   fi
-  read -r -p "Send this SMS? [y/N]: " confirm
+  read -r -p "$(echo -e "${YELLOW}Send this SMS? [y/N]:${RESET} ")" confirm
   case "$confirm" in
     y|Y|yes|YES) ;;
     *)
-      echo "Cancelled."
+      echo -e "${YELLOW}Cancelled.${RESET}"
       exit 0
       ;;
   esac
@@ -190,15 +213,15 @@ extract_json() {
 
 payload="$(build_payload)"
 raw_output="$(call_provider "sms_send" "$payload")" || {
-  echo "Error: Failed to invoke PhoneBridge provider." >&2
-  echo "$raw_output" >&2
+  echo -e "${E_RED}Error:${E_RESET} Failed to invoke PhoneBridge provider." >&2
+  printf '%s\n' "$raw_output" >&2
   exit 1
 }
 
 json="$(extract_json "$raw_output")"
 if [[ -z "$json" ]]; then
-  echo "Error: Unexpected response from PhoneBridge provider:" >&2
-  echo "$raw_output" >&2
+  echo -e "${E_RED}Error:${E_RESET} Unexpected response from PhoneBridge provider:" >&2
+  printf '%s\n' "$raw_output" >&2
   exit 1
 fi
 
@@ -219,39 +242,55 @@ if command -v python3 >/dev/null 2>&1; then
   printf '%s' "$json" | python3 -c '
 import json, sys
 
+script_dir = sys.argv[1]
+use_color = sys.argv[2] == "1"
+err_color = sys.argv[3] == "1"
+
+GREEN = "\033[0;32m" if use_color else ""
+YELLOW = "\033[1;33m" if use_color else ""
+CYAN = "\033[0;36m" if use_color else ""
+BOLD = "\033[1m" if use_color else ""
+RESET = "\033[0m" if use_color else ""
+E_RED = "\033[0;31m" if err_color else ""
+E_RESET = "\033[0m" if err_color else ""
+
 try:
     data = json.load(sys.stdin)
 except Exception as e:
-    print(f"Error parsing JSON: {e}", file=sys.stderr)
+    print(f"{E_RED}Error parsing JSON:{E_RESET} {e}", file=sys.stderr)
     sys.exit(1)
 
 if not data.get("success"):
     err = data.get("error", "Failed to send SMS")
-    print(f"Error: {err}", file=sys.stderr)
+    print(f"{E_RED}Error:{E_RESET} {err}", file=sys.stderr)
     sys.exit(1)
 
 req_id = data.get("request_id", "")
 status = str(data.get("status", "submitted")).upper()
 parts = data.get("parts", 1)
-print("=== SMS Submitted ===")
-print(f"Status     : {status}")
-print(f"Request ID : {req_id}")
-print(f"Parts      : {parts}")
+print(f"{BOLD}{GREEN}=== SMS Submitted ==={RESET}")
+print(f"{BOLD}Status     :{RESET} {YELLOW}{status}{RESET}")
+print(f"{BOLD}Request ID :{RESET} {CYAN}{req_id}{RESET}")
+print(f"{BOLD}Parts      :{RESET} {parts}")
 if req_id:
-    print(f"Check with : {sys.argv[1]}/smsstatus.sh {req_id}")
-' "$SCRIPT_DIR"
+    print(f"{BOLD}Check with :{RESET} {CYAN}{script_dir}/smsstatus.sh {req_id}{RESET}")
+' "$SCRIPT_DIR" "$COLOR" "$ERR_COLOR"
 elif command -v jq >/dev/null 2>&1; then
   if printf '%s' "$json" | jq -e '.success != true' >/dev/null 2>&1; then
-    echo "Error: $(printf '%s' "$json" | jq -r '.error // "Failed to send SMS"')" >&2
+    err_msg="$(printf '%s' "$json" | jq -r '.error // "Failed to send SMS"')"
+    echo -en "${E_RED}Error:${E_RESET} " >&2
+    printf '%s\n' "$err_msg" >&2
     exit 1
   fi
   req_id="$(printf '%s' "$json" | jq -r '.request_id // ""')"
-  echo "=== SMS Submitted ==="
-  echo "Status     : $(printf '%s' "$json" | jq -r '(.status // "submitted") | ascii_upcase')"
-  echo "Request ID : $req_id"
-  echo "Parts      : $(printf '%s' "$json" | jq -r '.parts // 1')"
+  status_val="$(printf '%s' "$json" | jq -r '(.status // "submitted") | ascii_upcase')"
+  parts_val="$(printf '%s' "$json" | jq -r '.parts // 1')"
+  echo -e "${BOLD}${GREEN}=== SMS Submitted ===${RESET}"
+  echo -e "${BOLD}Status     :${RESET} ${YELLOW}${status_val}${RESET}"
+  echo -e "${BOLD}Request ID :${RESET} ${CYAN}${req_id}${RESET}"
+  echo -e "${BOLD}Parts      :${RESET} ${parts_val}"
   if [[ -n "$req_id" ]]; then
-    echo "Check with : ${SCRIPT_DIR}/smsstatus.sh ${req_id}"
+    echo -e "${BOLD}Check with :${RESET} ${CYAN}${SCRIPT_DIR}/smsstatus.sh ${req_id}${RESET}"
   fi
 else
   printf '%s\n' "$json"
