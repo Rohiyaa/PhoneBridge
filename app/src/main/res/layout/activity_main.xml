@@ -331,44 +331,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginBottom="16dp"
                         app:cardCornerRadius="12dp"
-                        app:cardElevation="2dp">
-
-                        <LinearLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:orientation="vertical"
-                            android:padding="16dp">
-
-                            <TextView
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_marginBottom="8dp"
-                                android:text="Privileged System App Installation"
-                                android:textSize="18sp"
-                                android:textStyle="bold" />
-
-                            <TextView
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:layout_marginBottom="8dp"
-                                android:text="For hard-restricted permissions on custom ROMs, install as a system app:"
-                                android:textColor="?android:attr/textColorSecondary"
-                                android:textSize="13sp" />
-
-                            <TextView
-                                android:id="@+id/tv_privapp_cmd"
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:background="#1E1E1E"
-                                android:fontFamily="monospace"
-                                android:padding="10dp"
-                                android:text="su -c &quot;mkdir -p /system/priv-app/PhoneBridge &amp;&amp; cp $(pm path com.rsos.phonebridge | cut -d: -f2) /system/priv-app/PhoneBridge/PhoneBridge.apk &amp;&amp; chmod 644 /system/priv-app/PhoneBridge/PhoneBridge.apk&quot;"
-                                android:textColor="#D4D4D4"
-                                android:textIsSelectable="true"
-                                android:textSize="11sp" />
-
-                        </LinearLayout>
-                    </com.google.android.material.card.MaterialCardView>
+                        app:cardElevation="2dp"/>
 
                     <!-- Termux Usage Card -->
                     <com.google.android.material.card.MaterialCardView
